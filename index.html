@@ -18,24 +18,25 @@
       font-family: 'Noto Sans KR', 'Noto Sans JP', sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
+    .break-keep {
+      word-break: keep-all;
+      overflow-wrap: break-word;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen pb-12">
 
-  <!-- 상단 헤더 -->
-  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
-    <div class="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
+  <!-- 상단 고정 헤더 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-md mx-auto px-4 py-2.5 flex items-center justify-between">
       <div class="flex items-center space-x-2">
-        <div class="w-8 h-8 rounded-full bg-red-500 text-white flex items-center justify-center font-bold text-sm shadow">
+        <div class="w-7 h-7 rounded-full bg-red-500 text-white flex items-center justify-center font-bold text-xs shadow">
           日
         </div>
-        <div>
-          <h1 class="text-base font-bold leading-tight">일본어 모닝 브리핑</h1>
-          <p id="current-date" class="text-xs text-slate-500 font-medium">데이터 불러오는 중...</p>
-        </div>
+        <h1 class="text-base font-bold text-slate-900 leading-none">일본어 모닝 브리핑</h1>
       </div>
       <!-- 컨트롤: 재생 속도 & 새로고침 -->
-      <div class="flex items-center space-x-2">
+      <div class="flex items-center space-x-1.5">
         <button id="speed-btn" onclick="toggleSpeed()" class="text-xs bg-slate-100 border border-slate-300 hover:bg-slate-200 text-slate-700 font-semibold px-2 py-1 rounded-md transition">
           1.0x
         </button>
@@ -44,46 +45,69 @@
         </button>
       </div>
     </div>
+
+    <!-- 날짜 네비게이션 바 -->
+    <div class="bg-slate-100/80 border-t border-slate-200/60 px-4 py-1.5">
+      <div class="max-w-md mx-auto flex items-center justify-between gap-2">
+        <button id="prev-btn" onclick="navigateDate(-1)" class="text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 px-2.5 py-1 rounded-lg transition disabled:opacity-30 disabled:pointer-events-none flex items-center gap-1 shadow-sm">
+          <i class="fa-solid fa-chevron-left text-[10px]"></i> 이전
+        </button>
+
+        <div class="flex items-center gap-1.5 min-w-0">
+          <select id="date-select" onchange="onSelectDate(this.value)" class="text-xs font-bold text-slate-800 bg-white border border-slate-300 rounded-lg px-2 py-1 shadow-sm outline-none focus:ring-2 focus:ring-red-400 truncate max-w-[140px]">
+            <!-- 날짜 옵션 자동 렌더링 -->
+          </select>
+          <span id="date-badge" class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-600">오늘</span>
+        </div>
+
+        <button id="next-btn" onclick="navigateDate(1)" class="text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 px-2.5 py-1 rounded-lg transition disabled:opacity-30 disabled:pointer-events-none flex items-center gap-1 shadow-sm">
+          다음 <i class="fa-solid fa-chevron-right text-[10px]"></i>
+        </button>
+      </div>
+    </div>
   </header>
 
   <!-- 메인 컨테이너 -->
-  <main class="max-w-md mx-auto px-4 pt-4 space-y-5">
+  <main class="max-w-md mx-auto px-4 pt-4 space-y-4">
 
-    <!-- 로딩 인디케이터 -->
+    <!-- 로딩 상태 -->
     <div id="loading" class="text-center py-12">
       <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-red-500 border-t-transparent"></div>
-      <p class="mt-3 text-sm text-slate-500 font-medium">오늘의 학습 콘텐츠를 불러오는 중입니다...</p>
+      <p class="mt-3 text-sm text-slate-500 font-medium">데이터를 불러오는 중입니다...</p>
     </div>
 
-    <!-- 에러 메시지 -->
-    <div id="error-box" class="hidden bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm">
-      데이터를 불러오는 중 오류가 발생했습니다. 구글 시트 웹 게시 설정을 확인해 주세요.
+    <!-- 로컬 알림 배너 -->
+    <div id="status-banner" class="hidden text-xs bg-amber-50 border border-amber-200 text-amber-700 px-3 py-2 rounded-xl break-keep leading-relaxed">
+      ⚠️ 로컬(file://) 환경에서는 브라우저 보안으로 인해 샘플 데이터가 표시됩니다. 웹에 배포 시 구글 시트와 실시간 연동됩니다.
     </div>
 
     <!-- 콘텐츠 영역 -->
-    <div id="content" class="hidden space-y-5">
+    <div id="content" class="hidden space-y-4">
 
       <!-- 섹션 1: 오늘의 핵심 표현 3개 -->
       <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-        <div class="flex items-center space-x-2 mb-3">
-          <span class="bg-red-100 text-red-600 text-xs font-bold px-2 py-0.5 rounded-full">Section 1</span>
-          <h2 class="text-sm font-bold text-slate-800">오늘의 핵심 표현 3개</h2>
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center space-x-2">
+            <span class="bg-red-100 text-red-600 text-xs font-bold px-2 py-0.5 rounded-full">Section 1</span>
+            <h2 class="text-sm font-bold text-slate-800">원어민 핵심 실전 표현</h2>
+          </div>
+          <span class="text-[11px] text-slate-400 font-medium">3 Expressions</span>
         </div>
         <div id="expressions-list" class="space-y-3">
           <!-- JS 렌더링 -->
         </div>
       </section>
 
-      <!-- 섹션 2: 생활 회화 패턴 -->
+      <!-- 섹션 2: 생활 회화 패턴 (줄바꿈 및 UI 최적화) -->
       <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center justify-between mb-3.5">
           <div class="flex items-center space-x-2">
             <span class="bg-blue-100 text-blue-600 text-xs font-bold px-2 py-0.5 rounded-full">Section 2</span>
-            <h2 class="text-sm font-bold text-slate-800">실전 생활 회화 패턴</h2>
+            <h2 class="text-sm font-bold text-slate-800">실전 회화 패턴 (반말/타메구치)</h2>
           </div>
-          <span id="dialogue-situation" class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-medium"></span>
+          <span id="dialogue-situation" class="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-medium max-w-[130px] truncate"></span>
         </div>
-        <div id="dialogue-box" class="space-y-2.5">
+        <div id="dialogue-box" class="space-y-3">
           <!-- JS 렌더링 -->
         </div>
       </section>
@@ -92,22 +116,22 @@
       <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
         <div class="flex items-center space-x-2 mb-3">
           <span class="bg-emerald-100 text-emerald-600 text-xs font-bold px-2 py-0.5 rounded-full">Section 3</span>
-          <h2 class="text-sm font-bold text-slate-800">오늘의 1줄 뉴스</h2>
+          <h2 class="text-sm font-bold text-slate-800">NHK 시사 1줄 뉴스</h2>
         </div>
-        <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3 space-y-2">
-          <h3 id="news-topic" class="text-xs font-bold text-emerald-700"></h3>
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <p id="news-jp" class="text-sm font-medium text-slate-900 leading-relaxed"></p>
-              <p id="news-kr" class="text-xs text-slate-500 mt-1"></p>
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 space-y-2.5">
+          <h3 id="news-topic" class="text-xs font-bold text-emerald-700 leading-snug break-keep"></h3>
+          <div class="flex items-start justify-between gap-2.5">
+            <div class="flex-1 min-w-0">
+              <p id="news-jp" class="text-sm font-semibold text-slate-900 leading-relaxed break-keep"></p>
+              <p id="news-kr" class="text-xs text-slate-600 mt-1.5 leading-relaxed break-keep"></p>
             </div>
             <button id="news-speak-btn" class="shrink-0 text-slate-400 hover:text-emerald-600 p-2 rounded-full hover:bg-white shadow-sm border border-slate-200 transition">
-              <i class="fa-solid fa-volume-high text-sm"></i>
+              <i class="fa-solid fa-volume-high text-xs"></i>
             </button>
           </div>
         </div>
         <div class="mt-3">
-          <p class="text-xs font-semibold text-slate-500 mb-1.5">핵심 어휘 체크</p>
+          <p class="text-xs font-semibold text-slate-500 mb-1.5">핵심 시사 어휘</p>
           <div id="news-keywords" class="flex flex-wrap gap-1.5">
             <!-- JS 렌더링 -->
           </div>
@@ -118,170 +142,236 @@
   </main>
 
   <script>
-    // 구글 시트 CSV 주소
     const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRWyc6zKkOoOtlKCzZVzgDjWCzL9pTCaVcPYbL4r7mSoTtJFRtWOr0j_OJGDNYwFu2ud6Jjmc_jr5kz/pub?output=csv";
 
+    // 로컬 file:// 실행 시 날짜 이동 테스트를 위한 백업 데이터
+    const FALLBACK_ROWS = [
+      {
+        '날짜': '2026-08-18',
+        '표현1_일문': 'お疲れ様です', '표현1_발음': 'おつかれさまです (오츠카레사마데스)', '표현1_의미': '수고 많으십니다', '표현1_예문': '今日もお疲れ様でした。(오늘도 수고하셨습니다.)',
+        '표현2_일문': '気軽に', '표현2_발음': 'きがるに (키가루니)', '표현2_의미': '부담 없이 / 편하게', '표현2_예문': '何かあれば気軽に聞いてね。(궁금한 점 있으면 편하게 물어봐.)',
+        '표현3_일문': '念のため', '표현3_발음': 'ねんのため (넨노타메)', '표현3_의미': '만약을 위해 / 확인차', '표현3_예문': '念のためもう一度確認するね。(만약을 위해 다시 한 번 확인할게.)',
+        '대화_상황': '퇴근 전 동료와의 짧은 인사',
+        '대화_A_일문': '今日はこれで上がるね。お先に！', '대화_A_국문': '오늘은 이만 들어갈게. 먼저 가!',
+        '대화_B_일문': 'お疲れ！気をつけて帰ってね。', '대화_B_국문': '수고했어! 조심히 들어가.',
+        '뉴스_주제': '여름철 스마트 열중증 예방 캠페인',
+        '뉴스_일문': '日本各地で熱中症を防ぐための新しいAI温度管理システムが注目されています。', '뉴스_국문': '일본 각지에서 열사병을 예방하기 위한 새로운 AI 온도 관리 시스템이 주목받고 있습니다.',
+        '뉴스_어휘': '熱中症(열사병), 防ぐ(예방하다), 注目(주목)'
+      },
+      {
+        '날짜': '2026-08-19',
+        '표현1_일문': 'ぶっちゃけ', '표현1_발음': 'ぶっちゃけ (붓챠케)', '표현1_의미': '솔직히 말해서 / 툭 까놓고 말해', '표현1_예문': 'ぶっちゃけ、今回の企画案どう思う？(솔직히 이번 기획안 어때 보여?)',
+        '표현2_일문': 'ピンとこない', '표현2_발음': 'ぴんとこない (핀토 코나이)', '표현2_의미': '감이 안 오다 / 와닿지 않다', '표현2_예문': '何度説明を聞いても、いまいちピンとこないんだよね。(몇 번을 들어도 영 감이 안 잡히네.)',
+        '표현3_일문': '手が回らない', '표현3_발음': 'てがまわらない (테가 마와라나이)', '표현3_의미': '손이 닿지 않다 / 신경 쓸 여력이 없다', '표현3_예문': '今のプロジェクトで手一杯で、そこまで手が回らないよ。(지금 프로젝트로 벅차서 거기까진 손 쓸 틈이 없어.)',
+        '대화_상황': '주말 약속 잡는 친구 사이의 대화',
+        '대화_A_일문': '今週末、どっか出かけない？最近ずっと仕事詰めで息抜きしたいんだよね。', '대화_A_국문': '이번 주말에 어디 안 갈래? 요즘 계속 일만 꽉 차 있어서 숨 좀 돌리고 싶어.',
+        '대화_B_일문': 'いいね！じゃあ気になってたカフェ行ってみない？ただ混みそうだから早めに出よっか。', '대화_B_국문': '좋아! 그럼 눈여겨보던 카페 가볼래? 근데 붐빌 것 같으니까 일찍 나갈까?',
+        '뉴스_주제': '일본은행 금융정책 및 엔화 환율 변동',
+        '뉴스_일문': '日本銀行による追加利上げの観測が強まる中、外国為替市場では円相場が乱高下し、輸出入企業を中心に先行きへの不透明感が一段と高まっています。', '뉴스_국문': '일본은행의 추가 금리 인상 관측이 강해지는 가운데, 외환시장에서는 엔화 환율이 급등락하며 수출입 기업을 중심으로 향후 전망에 대한 불확실성이 한층 더 고조되고 있습니다.',
+        '뉴스_어휘': '乱高下(급등락), 利上げ(금리 인상), 先行き(향후 전망), 不透明感(불확실성)'
+      }
+    ];
+
+    let allRows = [];
+    let currentIndex = -1;
     let speechRate = 1.0;
 
-    // 재생 속도 토글
     function toggleSpeed() {
-      const btn = document.getElementById('speed-btn');
       speechRate = speechRate === 1.0 ? 0.8 : 1.0;
-      btn.innerText = speechRate + 'x';
+      document.getElementById('speed-btn').innerText = speechRate + 'x';
     }
 
-    // Web Speech API 일본어 발음 재생 함수
     function speakJapanese(text) {
       if (!('speechSynthesis' in window)) {
-        alert('이 브라우저는 음성 재생을 지원하지 않습니다.');
+        alert('이 브라우저는 음성 합성을 지원하지 않습니다.');
         return;
       }
-      window.speechSynthesis.cancel(); // 이전 재생 중단
-      const cleanText = text.replace(/\(.*?\)/g, '').trim(); // 괄호 안 한국어 발음 제외
+      window.speechSynthesis.cancel();
+      const cleanText = text.replace(/\(.*?\)/g, '').trim();
       const utterance = new SpeechSynthesisUtterance(cleanText);
       utterance.lang = 'ja-JP';
       utterance.rate = speechRate;
 
-      // 일본어 음성 보정
       const voices = window.speechSynthesis.getVoices();
-      const jaVoice = voices.find(v => v.lang.startsWith('ja'));
+      const jaVoice = voices.find(v => v.lang.startsWith('ja') || v.lang === 'ja_JP');
       if (jaVoice) utterance.voice = jaVoice;
 
       window.speechSynthesis.speak(utterance);
     }
 
-    // 구글 시트 CSV 데이터 불러오기 및 파싱
     function loadSheetData() {
       document.getElementById('loading').classList.remove('hidden');
       document.getElementById('content').classList.add('hidden');
-      document.getElementById('error-box').classList.add('hidden');
 
-      // 캐시 방지 타임스탬프 추가
-      const fetchUrl = CSV_URL + "&t=" + new Date().getTime();
+      const isLocal = window.location.protocol === 'file:';
+      if (isLocal) {
+        document.getElementById('status-banner').classList.remove('hidden');
+      }
 
-      Papa.parse(fetchUrl, {
+      Papa.parse(CSV_URL + "&t=" + new Date().getTime(), {
         download: true,
         header: true,
         skipEmptyLines: true,
         complete: function(results) {
           if (results.data && results.data.length > 0) {
-            // 가장 최신 행(마지막 행) 선택
-            const latestData = results.data[results.data.length - 1];
-            renderDashboard(latestData);
+            // 날짜 데이터가 있는 행만 필터링
+            allRows = results.data.filter(r => r['날짜'] && r['날짜'].trim() !== '');
+            if (allRows.length === 0) allRows = FALLBACK_ROWS;
           } else {
-            showError();
+            allRows = FALLBACK_ROWS;
           }
+          setupDateNavigation();
         },
-        error: function(err) {
-          console.error(err);
-          showError();
+        error: function() {
+          allRows = FALLBACK_ROWS;
+          setupDateNavigation();
         }
       });
     }
 
-    // 대시보드 렌더링
+    function setupDateNavigation() {
+      const select = document.getElementById('date-select');
+      select.innerHTML = '';
+
+      allRows.forEach((row, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.innerText = row['날짜'] || `Card #${idx+1}`;
+        select.appendChild(opt);
+      });
+
+      // 최신 날짜(가장 마지막 행)로 기본 선택
+      currentIndex = allRows.length - 1;
+      displayCurrentCard();
+    }
+
+    function onSelectDate(val) {
+      currentIndex = parseInt(val, 10);
+      displayCurrentCard();
+    }
+
+    function navigateDate(direction) {
+      const nextIdx = currentIndex + direction;
+      if (nextIdx >= 0 && nextIdx < allRows.length) {
+        currentIndex = nextIdx;
+        displayCurrentCard();
+      }
+    }
+
+    function displayCurrentCard() {
+      if (currentIndex < 0 || currentIndex >= allRows.length) return;
+
+      const data = allRows[currentIndex];
+      const select = document.getElementById('date-select');
+      select.value = currentIndex;
+
+      // 이전/다음 버튼 활성/비활성 처리
+      document.getElementById('prev-btn').disabled = (currentIndex === 0);
+      document.getElementById('next-btn').disabled = (currentIndex === allRows.length - 1);
+
+      // 뱃지 표시 (오늘 vs 복습 모드)
+      const badge = document.getElementById('date-badge');
+      if (currentIndex === allRows.length - 1) {
+        badge.className = "shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-600";
+        badge.innerText = "오늘";
+      } else {
+        badge.className = "shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600";
+        badge.innerText = "복습";
+      }
+
+      renderDashboard(data);
+    }
+
     function renderDashboard(data) {
       document.getElementById('loading').classList.add('hidden');
       document.getElementById('content').classList.remove('hidden');
 
-      // 헤더 날짜
-      document.getElementById('current-date').innerText = (data['날짜'] || new Date().toISOString().split('T')[0]) + " 학습 카드";
-
-      // 1. 핵심 표현 3개 렌더링
-      const expressionsList = document.getElementById('expressions-list');
-      expressionsList.innerHTML = '';
+      // 1. 표현 렌더링
+      const expList = document.getElementById('expressions-list');
+      expList.innerHTML = '';
       for (let i = 1; i <= 3; i++) {
         const jp = data[`표현${i}_일문`];
         const reading = data[`표현${i}_발음`];
         const kr = data[`표현${i}_의미`];
         const ex = data[`표현${i}_예문`];
-
         if (!jp) continue;
 
         const card = document.createElement('div');
-        card.className = "p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex flex-col space-y-1.5";
+        card.className = "p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex flex-col space-y-2";
         card.innerHTML = `
-          <div class="flex items-start justify-between">
-            <div>
-              <div class="flex items-center space-x-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center flex-wrap gap-1.5">
                 <span class="text-base font-bold text-slate-900">${jp}</span>
                 <span class="text-xs bg-red-50 text-red-600 px-1.5 py-0.5 rounded font-medium">${reading || ''}</span>
               </div>
-              <p class="text-xs font-semibold text-slate-600 mt-0.5">${kr || ''}</p>
+              <p class="text-xs font-semibold text-slate-700 mt-1 break-keep">${kr || ''}</p>
             </div>
-            <button onclick="speakJapanese('${jp}')" class="text-slate-400 hover:text-red-500 p-1.5 rounded-full hover:bg-white transition shadow-sm border border-slate-200">
+            <button onclick="speakJapanese('${jp}')" class="shrink-0 text-slate-400 hover:text-red-500 p-2 rounded-full hover:bg-white transition shadow-sm border border-slate-200">
               <i class="fa-solid fa-volume-high text-xs"></i>
             </button>
           </div>
           ${ex ? `
-            <div class="pt-1.5 mt-1 border-t border-slate-200/50 flex items-center justify-between text-xs">
-              <span class="text-slate-600 font-medium">💬 ${ex}</span>
-              <button onclick="speakJapanese('${ex}')" class="text-slate-400 hover:text-red-500 ml-2">
+            <div class="pt-2 border-t border-slate-200/60 flex items-start justify-between gap-2 text-xs">
+              <span class="text-slate-600 font-medium break-keep leading-relaxed flex-1">💬 ${ex}</span>
+              <button onclick="speakJapanese('${ex}')" class="shrink-0 text-slate-400 hover:text-red-500 pt-0.5">
                 <i class="fa-regular fa-circle-play text-xs"></i>
               </button>
             </div>
           ` : ''}
         `;
-        expressionsList.appendChild(card);
+        expList.appendChild(card);
       }
 
-      // 2. 생활 회화 렌더링
+      // 2. 대화 렌더링 (줄바꿈 최적화: break-keep & flex-1)
       document.getElementById('dialogue-situation').innerText = data['대화_상황'] || '일상 대화';
-      const dialogueBox = document.getElementById('dialogue-box');
-      dialogueBox.innerHTML = '';
+      const dBox = document.getElementById('dialogue-box');
+      dBox.innerHTML = '';
 
       const dialogues = [
-        { speaker: 'A', jp: data['대화_A_일문'], kr: data['대화_A_국문'], bg: 'bg-blue-50/70 border-blue-100', badge: 'bg-blue-500' },
-        { speaker: 'B', jp: data['대화_B_일문'], kr: data['대화_B_국문'], bg: 'bg-emerald-50/70 border-emerald-100', badge: 'bg-emerald-500' }
+        { speaker: 'A', jp: data['대화_A_일문'], kr: data['대화_A_국문'], bg: 'bg-blue-50/70 border-blue-200/60', badge: 'bg-blue-600' },
+        { speaker: 'B', jp: data['대화_B_일문'], kr: data['대화_B_국문'], bg: 'bg-emerald-50/70 border-emerald-200/60', badge: 'bg-emerald-600' }
       ];
 
       dialogues.forEach(d => {
         if (!d.jp) return;
-        const bubble = document.createElement('div');
-        bubble.className = `p-3 rounded-xl border ${d.bg} flex items-start justify-between gap-2`;
-        bubble.innerHTML = `
-          <div class="flex items-start space-x-2">
-            <span class="text-xs text-white ${d.badge} font-bold px-1.5 py-0.5 rounded mt-0.5">${d.speaker}</span>
-            <div>
-              <p class="text-xs font-semibold text-slate-900">${d.jp}</p>
-              <p class="text-xs text-slate-500 mt-0.5">${d.kr || ''}</p>
+        const b = document.createElement('div');
+        b.className = `p-3.5 rounded-xl border ${d.bg} flex items-start justify-between gap-2.5`;
+        b.innerHTML = `
+          <div class="flex items-start gap-2.5 flex-1 min-w-0">
+            <div class="shrink-0 w-6 h-6 rounded-full ${d.badge} text-white font-bold text-xs flex items-center justify-center shadow-sm mt-0.5">
+              ${d.speaker}
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-semibold text-slate-900 leading-relaxed break-keep">${d.jp}</p>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed break-keep">${d.kr || ''}</p>
             </div>
           </div>
-          <button onclick="speakJapanese('${d.jp}')" class="shrink-0 text-slate-400 hover:text-slate-700 p-1 rounded-full">
+          <button onclick="speakJapanese('${d.jp}')" class="shrink-0 text-slate-400 hover:text-slate-700 p-1.5 rounded-full hover:bg-white transition shadow-sm border border-slate-200/60 mt-0.5">
             <i class="fa-solid fa-volume-high text-xs"></i>
           </button>
         `;
-        dialogueBox.appendChild(bubble);
+        dBox.appendChild(b);
       });
 
       // 3. 뉴스 렌더링
-      document.getElementById('news-topic').innerText = "📌 " + (data['뉴스_주제'] || '최신 이슈');
+      document.getElementById('news-topic').innerText = "📌 " + (data['뉴스_주제'] || '최신 시사 이슈');
       document.getElementById('news-jp').innerText = data['뉴스_일문'] || '';
       document.getElementById('news-kr').innerText = data['뉴스_국문'] || '';
       document.getElementById('news-speak-btn').onclick = () => speakJapanese(data['뉴스_일문'] || '');
 
-      // 뉴스 어휘
       const kwBox = document.getElementById('news-keywords');
       kwBox.innerHTML = '';
-      const kwStr = data['뉴스_어휘'] || '';
-      const kws = kwStr.split(/[,|\n]/).map(k => k.trim()).filter(k => k);
-      kws.forEach(k => {
+      (data['뉴스_어휘'] || '').split(/[,|\n]/).map(k => k.trim()).filter(k => k).forEach(k => {
         const tag = document.createElement('span');
-        tag.className = "text-xs bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md font-medium cursor-pointer hover:bg-slate-200 transition";
+        tag.className = "text-xs bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md font-medium cursor-pointer hover:bg-slate-200 transition break-keep";
         tag.innerText = k;
         tag.onclick = () => speakJapanese(k.split('(')[0]);
         kwBox.appendChild(tag);
       });
     }
 
-    function showError() {
-      document.getElementById('loading').classList.add('hidden');
-      document.getElementById('error-box').classList.remove('hidden');
-    }
-
-    // 초기 실행
     window.onload = () => {
-      // 음성 목록 사전 로드 (모바일 호환)
       if ('speechSynthesis' in window) {
         window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
       }
